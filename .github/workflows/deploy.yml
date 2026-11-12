@@ -1,0 +1,67 @@
+# Continuous deployment of the backends (core + aggregator) to the VPS.
+# On every push to `main` touching the backend, connects to the VPS over SSH and
+# replays: git pull → rebuild images → Prisma migrations → restart.
+# The frontends (web/admin) are deployed separately by Vercel (GitHub integration).
+name: Deploy backends
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/core/**'
+      - 'apps/aggregator/**'
+      - 'packages/**'
+      - 'deploy/**'
+      - 'docker-compose.supabase.yml'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
+      - 'turbo.json'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch: {} # allows a manual trigger from the Actions tab
+
+# One deployment at a time (no concurrent rebuilds on the VPS).
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script_stop: true # stop at the first failing command
+          command_timeout: 20m # the Docker rebuild can be slow
+          script: |
+            set -e
+            cd ~/LigneClaire
+            # fetch + reset (instead of pull --ff-only): robust to history rewrites /
+            # force-pushes. `.env.prod` (gitignored) and the Docker volumes are
+            # preserved — reset only touches files tracked by git.
+            git fetch origin main
+            git reset --hard origin/main
+            docker compose --env-file .env.prod -f docker-compose.supabase.yml up -d --build
+            docker image prune -f
+
+      # Notification (success OR failure) with the list of deployed commits.
+      - name: Notify Slack
+        if: always()
+        env:
+          SLACK_WEBHOOK: ${{ secrets.SLACK_WEBHOOK }}
+        run: |
+          status='${{ job.status }}'
+          emoji='✅'; [ "$status" != 'success' ] && emoji='❌'
+          # The pushed commits are in the event payload (no checkout needed).
+          list=$(jq -r '.commits[]? | "• \(.id[0:7]) \(.message | split("\n")[0])"' "$GITHUB_EVENT_PATH")
+          [ -z "$list" ] && list='(manual trigger — no commit list)'
+          text="$emoji Backend deployment: $status
+          Repo: ${{ github.repository }}@${{ github.ref_name }}
+          Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+          $list"
+          payload=$(jq -n --arg t "$text" '{text:$t}')
+          curl -sf -H 'Content-Type: application/json' -d "$payload" "$SLACK_WEBHOOK"

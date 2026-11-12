@@ -1,0 +1,45 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Turbo
+.turbo/
+
+# Env
+.env
+.env.*
+# …but keep the example files (no secrets) under version control.
+!.env.example
+!.env.*.example
+
+# Prisma
+**/prisma/*.db
+**/prisma/*.db-journal
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Claude Code (local worktrees/settings)
+.claude/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Coverage / tests
+coverage/
+playwright-report/
+test-results/
+
+# GraphQL codegen (generated)
+**/__generated__/

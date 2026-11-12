@@ -1,0 +1,38 @@
+{
+  "name": "@ligne-claire/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "dotenv -e ../../.env -- tsx watch src/index.ts",
+    "start": "dotenv -e ../../.env -- node dist/index.js",
+    "typecheck": "tsc -p tsconfig.check.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "clean": "rm -rf dist .turbo node_modules *.tsbuildinfo"
+  },
+  "dependencies": {
+    "@ligne-claire/auth": "workspace:*",
+    "@ligne-claire/db": "workspace:*",
+    "@ligne-claire/domain": "workspace:*",
+    "@ligne-claire/graphql-contracts": "workspace:*",
+    "@ligne-claire/telemetry": "workspace:^",
+    "@pothos/core": "^4.3.0",
+    "graphql": "^16.9.0",
+    "graphql-scalars": "^1.24.0",
+    "graphql-yoga": "^5.10.4",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  },
+  "devDependencies": {
+    "@ligne-claire/config": "workspace:*",
+    "@types/node": "^22.10.2",
+    "@types/topojson-client": "^3.1.5",
+    "dotenv-cli": "^8.0.0",
+    "eslint": "^9.17.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

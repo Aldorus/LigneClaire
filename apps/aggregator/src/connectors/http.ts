@@ -1,0 +1,72 @@
+/**
+ * HTTP fetching of feeds (RSS/Atom/podcast/YouTube), bounded by an OVERALL
+ * timeout (connection + headers + body) via `AbortSignal.timeout`.
+ *
+ * Why not `rss-parser.parseURL`: its `timeout` rejects the promise but never
+ * aborts the request — the socket stays open (leak in the dispatcher, script
+ * processes that never exit). Here the abort destroys the connection.
+ */
+
+/** Default timeout of a feed fetch (ms). */
+export const FEED_FETCH_TIMEOUT_MS = 15_000;
+
+// Many sites return 403 without a "browser" User-Agent.
+export const BROWSER_USER_AGENT =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+
+const DEFAULT_ACCEPT =
+  'application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.9, */*;q=0.8';
+
+export interface FetchFeedOptions {
+  timeoutMs?: number;
+  headers?: Record<string, string>;
+}
+
+/** Charset from the Content-Type, otherwise the XML declaration, otherwise UTF-8. */
+function detectCharset(contentType: string | null, head: string): string {
+  const fromHeader = contentType?.match(/charset=["']?([\w.:-]+)/i)?.[1];
+  const fromXml = head.match(/^\s*<\?xml[^>]*encoding=["']([\w.:-]+)["']/i)?.[1];
+  return (fromHeader ?? fromXml ?? 'utf-8').toLowerCase();
+}
+
+function decode(bytes: Uint8Array, charset: string): string {
+  try {
+    return new TextDecoder(charset).decode(bytes);
+  } catch {
+    // Charset unknown to ICU: fall back to UTF-8.
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+}
+
+/**
+ * Downloads a feed's body (redirects followed). Fails with an explicit
+ * error on a non-2xx status or when `timeoutMs` is exceeded.
+ */
+export async function fetchFeedText(url: string, options: FetchFeedOptions = {}): Promise<string> {
+  const timeoutMs = options.timeoutMs ?? FEED_FETCH_TIMEOUT_MS;
+  const signal = AbortSignal.timeout(timeoutMs);
+  try {
+    const res = await fetch(url, {
+      redirect: 'follow',
+      signal,
+      headers: { 'User-Agent': BROWSER_USER_AGENT, Accept: DEFAULT_ACCEPT, ...options.headers },
+    });
+    if (!res.ok) {
+      // Release the connection without reading the body.
+      await res.body?.cancel().catch(() => undefined);
+      throw new Error(
+        `Feed ${url}: HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}`,
+      );
+    }
+    // The signal also covers reading the body: a server that stalls
+    // mid-transfer is interrupted.
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    const head = new TextDecoder('latin1').decode(bytes.subarray(0, 200));
+    return decode(bytes, detectCharset(res.headers.get('content-type'), head));
+  } catch (err) {
+    if (signal.aborted) {
+      throw new Error(`Feed ${url}: timed out after ${timeoutMs} ms`, { cause: err });
+    }
+    throw err;
+  }
+}

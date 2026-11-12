@@ -1,0 +1,18 @@
+# Reverse proxy + automatic TLS (Let's Encrypt). Domains come from the env.
+# Requires DNS records pointing to the server and ports 80/443 open.
+
+{$WEB_DOMAIN} {
+	reverse_proxy web:80
+}
+
+{$ADMIN_DOMAIN} {
+	reverse_proxy admin:80
+}
+
+{$CORE_DOMAIN} {
+	reverse_proxy core:4000
+}
+
+{$AGGREGATOR_DOMAIN} {
+	reverse_proxy aggregator:4001
+}

@@ -1,0 +1,367 @@
+# GraphQL contract — OPERATIONS surface of the `aggregator`, consumed by `admin`.
+# See "Aggregator spec" §5 and "Admin frontend spec" §4.
+# Schema source of truth (Architecture §7). The Pothos implementation is
+# validated against this SDL by a test.
+
+scalar DateTime
+scalar JSON
+
+# --- Enumerations (mirror of @ligne-claire/domain) ---
+
+enum FluxKind {
+  RSS
+  GDELT
+  YOUTUBE
+  PODCAST_RSS
+  API
+  HTML_SCRAPE
+}
+
+enum FluxStatus {
+  IDLE
+  RUNNING
+  ERROR
+  DISABLED
+}
+
+enum FluxRunStatus {
+  SUCCESS
+  PARTIAL
+  ERROR
+}
+
+enum RunTrigger {
+  SCHEDULED
+  MANUAL
+}
+
+enum SourceKind {
+  PUBLISHER
+  WIRE
+  PLATFORM
+  INSTITUTION
+}
+
+"Editorial nature: corroboration only applies to news (BR-011)."
+enum CoverageType {
+  NEWS
+  FEATURE
+}
+
+"AI usage policy declared by the newsroom (BR-013)."
+enum AiPolicy {
+  UNDECLARED
+  NONE
+  ASSISTED
+  GENERATED
+}
+
+enum MediaType {
+  ARTICLE
+  VIDEO
+  AUDIO
+  SOCIAL
+  DOCUMENT
+}
+
+enum EventSourceRole {
+  PRIMARY
+  REPOST
+  MENTION
+}
+
+"RBAC role of the user (Architecture §8)."
+enum Role {
+  ADMIN
+  OPERATOR
+  VIEWER
+}
+
+"Current user (null if anonymous)."
+type Viewer {
+  email: String!
+  name: String
+  role: Role!
+}
+
+# --- Types ---
+
+type Source {
+  id: ID!
+  name: String!
+  domain: String!
+  kind: SourceKind!
+  defaultLang: String
+  country: String
+  "System reliability score (0..1). A WIRE source always wins — BR-001."
+  systemScore: Float
+  "\"Why this score\" factors (BR-011): { factors, confidence, articles, computedAt, manualOverride? }."
+  scoreFactors: JSON
+  "News (corroboration applies) or feature / culture."
+  coverageType: CoverageType!
+  "AI policy declared by the newsroom (BR-013)."
+  aiPolicy: AiPolicy!
+  "Link to the AI policy published by the newsroom."
+  aiPolicyUrl: String
+  "Number of events covered by this source (admin list)."
+  eventCount: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type Flux {
+  id: ID!
+  name: String!
+  kind: FluxKind!
+  "Kind-specific config (RSS: url; GDELT: query; …). Validated by one Zod schema per kind."
+  config: JSON!
+  source: Source
+  schedule: String!
+  enabled: Boolean!
+  status: FluxStatus!
+  lastRunAt: DateTime
+  lastSuccessAt: DateTime
+  nextRunAt: DateTime
+  lastError: String
+  stats: FluxStats!
+  recentRuns(limit: Int = 10): [FluxRun!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type FluxStats {
+  totalRuns: Int!
+  eventsProduced: Int!
+  lastFetchedCount: Int
+}
+
+type FluxRun {
+  id: ID!
+  flux: Flux!
+  startedAt: DateTime!
+  finishedAt: DateTime
+  status: FluxRunStatus!
+  fetchedCount: Int!
+  eventsCreated: Int!
+  eventsUpdated: Int!
+  "Already-known entries, skipped (neither created nor updated)."
+  skippedCount: Int!
+  error: String
+  trigger: RunTrigger!
+}
+
+type Event {
+  id: ID!
+  title: String!
+  summary: String
+  dominantMediaType: MediaType!
+  firstPublishedAt: DateTime!
+  lang: String!
+  places: JSON!
+  entities: JSON!
+  tags: [String!]!
+  "Number of coverages (sources) of this event."
+  coverageCount: Int!
+  coverages: [EventSource!]!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type EventSource {
+  id: ID!
+  source: Source!
+  flux: Flux!
+  mediaType: MediaType!
+  url: String!
+  "Title as published by this source."
+  title: String!
+  summary: String
+  publishedAt: DateTime!
+  "PRIMARY = original wire story, REPOST = repost (BR-001)."
+  role: EventSourceRole!
+}
+
+"Pipeline health (admin dashboard)."
+type PipelineHealth {
+  activeFluxCount: Int!
+  runsLast24h: Int!
+  errorRateLast24h: Float!
+  eventsCreatedLast24h: Int!
+  eventsUpdatedLast24h: Int!
+  recentErrors: [FluxRun!]!
+}
+
+# --- Pagination (admin tables) ---
+
+input PageInput {
+  offset: Int = 0
+  limit: Int = 25
+}
+
+type FluxRunPage {
+  nodes: [FluxRun!]!
+  totalCount: Int!
+}
+
+type EventPage {
+  nodes: [Event!]!
+  totalCount: Int!
+}
+
+input FluxRunFilter {
+  fluxId: ID
+  status: FluxRunStatus
+  trigger: RunTrigger
+}
+
+input EventFilter {
+  mediaType: MediaType
+  lang: String
+  tag: String
+  search: String
+}
+
+# --- LLM traces (Langfuse) ---
+
+"An LLM trace (one pipeline agent call), read from Langfuse."
+type LlmTrace {
+  id: ID!
+  "Originating agent (tag `agent:<id>`), e.g. claim-extractor."
+  agent: String
+  name: String
+  timestamp: DateTime!
+  "Total latency (seconds)."
+  latency: Float
+  "Estimated total cost (USD)."
+  totalCost: Float
+  "Pipeline flux that originated the call, if known."
+  fluxId: ID
+  "Link to the trace in the Langfuse UI."
+  url: String
+}
+
+"One step of a trace (span or LLM generation)."
+type LlmObservation {
+  id: ID!
+  type: String!
+  name: String
+  model: String
+  startTime: DateTime!
+  "Latency (seconds)."
+  latency: Float
+  "DEFAULT, DEBUG, WARNING or ERROR."
+  level: String!
+  statusMessage: String
+  inputTokens: Int
+  outputTokens: Int
+  totalCost: Float
+  "Input (truncated beyond a certain size)."
+  input: JSON
+  "Output (truncated beyond a certain size)."
+  output: JSON
+}
+
+type LlmTraceDetail {
+  trace: LlmTrace!
+  input: JSON
+  output: JSON
+  observations: [LlmObservation!]!
+}
+
+type LlmTracePage {
+  "Langfuse is configured on the aggregator (keys present)."
+  configured: Boolean!
+  nodes: [LlmTrace!]!
+  totalCount: Int!
+}
+
+"LLM usage summary over the last 24 h."
+type LlmUsage {
+  configured: Boolean!
+  tracesLast24h: Int!
+  "Cumulative cost (USD) of the traces read."
+  costLast24h: Float!
+  "True if the cost only covers part of the traces (read cap)."
+  costIsPartial: Boolean!
+}
+
+input LlmTraceFilter {
+  "Agent id, e.g. claim-extractor."
+  agent: String
+  fluxId: ID
+}
+
+# --- Query ---
+
+type Query {
+  "Current user (null if not authenticated)."
+  me: Viewer
+  fluxes(enabled: Boolean, kind: FluxKind): [Flux!]!
+  flux(id: ID!): Flux
+  fluxRuns(filter: FluxRunFilter, page: PageInput): FluxRunPage!
+  sources(kind: SourceKind, search: String): [Source!]!
+  source(id: ID!): Source
+  events(filter: EventFilter, page: PageInput): EventPage!
+  event(id: ID!): Event
+  pipelineHealth: PipelineHealth!
+  "LLM traces (Langfuse), most recent first."
+  llmTraces(filter: LlmTraceFilter, page: PageInput): LlmTracePage!
+  "Details of an LLM trace (steps, models, tokens, inputs/outputs)."
+  llmTrace(id: ID!): LlmTraceDetail
+  "LLM cost and volume over the last 24 h."
+  llmUsage: LlmUsage!
+  "Effective configuration of the reliability computation (BR-011/012), defaults included."
+  reliabilityConfig: JSON!
+}
+
+# --- Mutation ---
+
+input CreateFluxInput {
+  name: String!
+  kind: FluxKind!
+  config: JSON!
+  sourceId: ID
+  schedule: String!
+  enabled: Boolean = true
+}
+
+input UpdateFluxInput {
+  name: String
+  config: JSON
+  sourceId: ID
+  schedule: String
+  enabled: Boolean
+}
+
+"Result of an ingestion reset (deleted counters)."
+type ResetResult {
+  flux: Flux!
+  deletedEvents: Int!
+  deletedCoverages: Int!
+  deletedRuns: Int!
+}
+
+input UpdateSourceProfileInput {
+  coverageType: CoverageType
+  aiPolicy: AiPolicy
+  "Link to the AI policy; empty string to clear it."
+  aiPolicyUrl: String
+}
+
+type Mutation {
+  createFlux(input: CreateFluxInput!): Flux!
+  updateFlux(id: ID!, input: UpdateFluxInput!): Flux!
+  setFluxEnabled(id: ID!, enabled: Boolean!): Flux!
+  "Manual trigger (trigger = MANUAL). Emits flux/run.requested."
+  runFluxNow(id: ID!): FluxRun!
+  "Manual override of a source's system score (with audit trail) — admin."
+  setSourceSystemScore(id: ID!, score: Float!, reason: String): Source!
+  "Removes the manual adjustment: the computed score (BR-011) takes over again."
+  clearSourceScoreOverride(id: ID!): Source!
+  "Editorial profile of a source: nature (news / feature) and declared AI policy."
+  updateSourceProfile(id: ID!, input: UpdateSourceProfileInput!): Source!
+  "Replaces the reliability configuration (ADMIN), then recomputes the scores."
+  updateReliabilityConfig(config: JSON!): JSON!
+  "Resets a flux's ingestion: deletes its events/coverages/runs and resets its state. ADMIN only (destructive action)."
+  resetFluxIngestion(id: ID!): ResetResult!
+}

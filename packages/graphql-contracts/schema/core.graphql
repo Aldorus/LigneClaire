@@ -1,0 +1,230 @@
+# GraphQL contract — PRODUCT API of the `core` service, consumed by `web` (and `admin`).
+# See "Technical architecture" §6-7 and "Web frontend spec".
+# Scope: feed, event page, map, search, accounts & preferences.
+# To come: comparison (narratives), user reliability override.
+
+scalar DateTime
+scalar JSON
+
+enum MediaType {
+  ARTICLE
+  VIDEO
+  AUDIO
+  SOCIAL
+  DOCUMENT
+}
+
+enum EventSourceRole {
+  PRIMARY
+  REPOST
+  MENTION
+}
+
+"Editorial section of an event (assigned by the classification agent)."
+enum EventCategory {
+  INTERNATIONAL
+  POLITIQUE
+  ECONOMIE
+  SOCIETE
+  SCIENCES_TECH
+  CULTURE
+  SPORTS
+  SANTE
+}
+
+"Geolocated place associated with an event."
+type Place {
+  name: String!
+  lat: Float!
+  lng: Float!
+  granularity: String
+}
+
+"A coverage (media outlet covering the event)."
+type Coverage {
+  id: ID!
+  sourceName: String!
+  sourceKind: String!
+  "PRIMARY = original wire story (BR-001)."
+  role: EventSourceRole!
+  mediaType: MediaType!
+  url: String!
+  title: String!
+  publishedAt: DateTime!
+  "Score of THIS article (BR-012): the article's signals, corroboration, its newsroom's score."
+  reliability: Reliability!
+  "Score of the newsroom publishing the article (BR-011)."
+  sourceReliability: Reliability!
+  "AI usage indicators, declarative only (BR-013)."
+  ai: AiIndicators!
+}
+
+"One factor of the \"why this score\"."
+type ReliabilityFactor {
+  "corroboration, primacy, articleQuality, signals, source, manualOverride."
+  key: String!
+  applicable: Boolean!
+  "0..1 value (null if not applicable)."
+  value: Float
+  weight: Float!
+  "Coded reason (INSUFFICIENT_DATA, NOT_NEWS, NO_PEERS, NOT_ANALYZED, SOURCE_NOT_RATED) or manual adjustment reason."
+  reason: String
+  "Numbers useful for the explanation (e.g. { corroborated, total })."
+  detail: JSON
+}
+
+"Displayed reliability (system; the user override will come with accounts)."
+type Reliability {
+  "Displayed score (null if not rated)."
+  displayScore: Float
+  systemScore: Float
+  primarySourceName: String
+  "LOW, MEDIUM or HIGH (null if not rated)."
+  confidence: String
+  "The \"why this score\"."
+  factors: [ReliabilityFactor!]!
+  "Assessed material: EXCERPT (published excerpt) for an article, ARTICLES for a newsroom."
+  evaluatedOn: String
+}
+
+"AI usage indicators, based on declarations (no automatic detection)."
+type AiIndicators {
+  "Policy declared by the newsroom: UNDECLARED, NONE, ASSISTED or GENERATED."
+  sourcePolicy: String!
+  "Link to the newsroom's AI policy."
+  sourcePolicyUrl: String
+  "The article explicitly mentions the use of AI."
+  articleDisclosed: Boolean!
+}
+
+"An aggregated event/story, as presented to the public."
+type MediaItem {
+  id: ID!
+  type: MediaType!
+  title: String!
+  summary: String
+  publishedAt: DateTime!
+  lang: String!
+  tags: [String!]!
+  "Synthesized key facts (multi-source events; empty otherwise)."
+  keyFacts: [String!]!
+  places: [Place!]!
+  coverageCount: Int!
+  coverages: [Coverage!]!
+  reliability: Reliability!
+}
+
+type MediaItemPage {
+  nodes: [MediaItem!]!
+  totalCount: Int!
+}
+
+input FeedFilter {
+  mediaType: MediaType
+  "Editorial section (only one). Drives the home page categories."
+  category: EventCategory
+  lang: String
+  "Content languages (BCP-47). If not empty, only keeps these languages (takes precedence over `lang`)."
+  langs: [String!]
+  q: String
+  "Lower bound (inclusive) on the first publication date."
+  from: DateTime
+  "Upper bound (inclusive) on the first publication date."
+  to: DateTime
+  "Only keep events with at least this number of coverages (≥ 2 = multi-source)."
+  minCoverages: Int
+  "Followed topics/tags. Combined with `sourceIds` with OR (\"my feed\" = my topics or my sources)."
+  topics: [String!]
+  "Followed sources (ids). Combined with `topics` with OR."
+  sourceIds: [ID!]
+  "Place name (country/city). Only keeps events with this place (localized feed, by name)."
+  location: String
+  "Selected country: only keeps events with a place falling INSIDE this country (point-in-polygon)."
+  country: String
+  "Visible geographic frame: only keeps events with a place inside these bounds (feed synced with the map)."
+  bbox: BBoxInput
+}
+
+input PageInput {
+  offset: Int = 0
+  limit: Int = 20
+}
+
+input BBoxInput {
+  minLng: Float!
+  minLat: Float!
+  maxLng: Float!
+  maxLat: Float!
+}
+
+"Preferences of a signed-in user (default filters + personalization)."
+type UserPreferences {
+  "Default filter: only keep multi-source events."
+  multiSourceOnly: Boolean!
+  "Default window: null = current day, N = last N days."
+  defaultRangeDays: Int
+  "Preferred content languages (BCP-47, e.g. \"fr\")."
+  contentLangs: [String!]!
+  "Followed topics/tags."
+  followedTopics: [String!]!
+  "Followed sources (ids)."
+  followedSourceIds: [ID!]!
+  "Favourite places (country/city names)."
+  followedLocations: [String!]!
+}
+
+"A known source (publisher/outlet) — to follow/filter."
+type Source {
+  id: ID!
+  name: String!
+  domain: String!
+  kind: String!
+}
+
+"A place present in the events, with the number of associated events."
+type LocationCount {
+  name: String!
+  count: Int!
+}
+
+"Signed-in user (persisted Google account)."
+type User {
+  id: ID!
+  email: String!
+  name: String
+  "RBAC role derived from the allowlists (ADMIN/OPERATOR/VIEWER)."
+  role: String!
+  preferences: UserPreferences!
+}
+
+"Preference fields to update (omitted ones stay unchanged)."
+input UpdateMyPreferencesInput {
+  multiSourceOnly: Boolean
+  defaultRangeDays: Int
+  contentLangs: [String!]
+  followedTopics: [String!]
+  followedSourceIds: [ID!]
+  followedLocations: [String!]
+}
+
+type Query {
+  "Paginated global feed (most recent first)."
+  feed(filter: FeedFilter, page: PageInput): MediaItemPage!
+  "Event page."
+  mediaItem(id: ID!): MediaItem
+  "Full-text search (title/summary), with optional filters (period, languages, followed topics/sources…)."
+  search(q: String!, filter: FeedFilter, page: PageInput): MediaItemPage!
+  "Geolocated items within bounds (map). Empty until places are enriched."
+  mapItems(bbox: BBoxInput, filter: FeedFilter): [MediaItem!]!
+  "Signed-in user (null if anonymous). Creates/refreshes the account along the way."
+  me: User
+  "Known sources (sorted by name) — to follow/filter."
+  sources: [Source!]!
+  "Places present in the events, sorted by decreasing event count (for the map/favourites)."
+  locations(limit: Int): [LocationCount!]!
+}
+
+type Mutation {
+  "Updates the signed-in user's preferences."
+  updateMyPreferences(input: UpdateMyPreferencesInput!): UserPreferences!
+}

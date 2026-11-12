@@ -1,0 +1,8 @@
+{
+  "extends": "@ligne-claire/config/tsconfig.react.json",
+  "compilerOptions": {
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["src", "vite.config.ts", "og", "api", "middleware.ts"]
+}

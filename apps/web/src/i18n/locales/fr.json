@@ -1,0 +1,184 @@
+{
+  "common": {
+    "error": "Erreur",
+    "loadMore": "Charger plus",
+    "clearAll": "Tout effacer",
+    "close": "Fermer",
+    "crash": "Une erreur inattendue est survenue.",
+    "reload": "Recharger la page"
+  },
+  "header": {
+    "searchPlaceholder": "Rechercher un sujet, un lieu, une actualité…",
+    "advanced": "Avancée",
+    "signOut": "Déconnexion"
+  },
+  "categories": {
+    "pour-vous": "Pour vous",
+    "a-la-une": "À la une",
+    "international": "International",
+    "politique": "Politique",
+    "economie": "Économie",
+    "societe": "Société",
+    "sciences": "Sciences & tech",
+    "culture": "Culture",
+    "sports": "Sports",
+    "sante": "Santé"
+  },
+  "view": { "map": "Carte", "list": "Liste" },
+  "period": {
+    "label": "Période",
+    "allDates": "Toutes dates",
+    "today": "Aujourd'hui",
+    "last7": "7 jours",
+    "last30": "30 jours",
+    "last90": "3 mois",
+    "all": "Tout",
+    "since": "depuis {{date}}",
+    "until": "jusqu'au {{date}}"
+  },
+  "home": {
+    "worldwide": "Le monde entier",
+    "inView": "Dans la vue",
+    "inViewLabel": "DANS LA VUE",
+    "events_one": "{{count}} événement",
+    "events_other": "{{count}} événements",
+    "geolocated_one": "{{count}} article géolocalisé",
+    "geolocated_other": "{{count}} articles géolocalisés",
+    "articles_one": "{{count}} ARTICLE",
+    "articles_other": "{{count}} ARTICLES",
+    "updatedAt": "Mis à jour à {{time}}",
+    "noArticlesInZone": "Aucun article géolocalisé dans cette zone."
+  },
+  "location": {
+    "country": "Pays",
+    "backToWorld": "← Le monde",
+    "searchCountry": "Chercher un pays…",
+    "addFavorite": "★ Ajouter « {{name}} » aux favoris",
+    "noFavorites": "Aucun pays favori. Choisis un pays, puis épingle-le en favori.",
+    "connectToPin": "Connecte-toi pour épingler des pays favoris."
+  },
+  "search": {
+    "title": "Recherche avancée",
+    "inputPlaceholder": "Rechercher un sujet, un lieu, une personne…",
+    "minChars": "Saisis au moins 2 caractères pour lancer la recherche.",
+    "prompt": "Recherche un sujet, un lieu ou une personne pour explorer l'actualité.",
+    "noResults": "Aucun résultat pour « {{q}} ».",
+    "results_one": "{{count}} résultat pour « {{q}} »",
+    "results_other": "{{count}} résultats pour « {{q}} »"
+  },
+  "filters": {
+    "title": "Filtres",
+    "myFollows": "Mes suivis",
+    "multiSourceOnly": "Plusieurs sources seulement",
+    "multiSource": "Plusieurs sources",
+    "contentLangs": "Langues de contenu",
+    "languages": "Langues",
+    "restrictFollows": "Restreindre à mes suivis",
+    "followedTopics": "Sujets suivis",
+    "addTopic": "Ajouter un sujet (Entrée)",
+    "followedSources": "Sources suivies",
+    "noSource": "Aucune source",
+    "saveFollows": "Enregistrer mes suivis",
+    "connectToFollow": "Connecte-toi pour suivre des sujets et des sources."
+  },
+  "event": {
+    "backToMap": "← Retour à la carte",
+    "notFound": "Événement introuvable.",
+    "keyFacts": "Ce qu'il faut retenir",
+    "places": "Lieux : {{list}}",
+    "coverages": "Couvertures ({{count}})",
+    "readSource": "Lire à la source →",
+    "viewOnMap": "Voir sur la carte"
+  },
+  "card": {
+    "coverages_one": "{{count}} couverture",
+    "coverages_other": "{{count}} couvertures"
+  },
+  "popup": {
+    "oneArticle": "{{place}} · 1 ARTICLE",
+    "readArticle": "Lire l'article →"
+  },
+  "media": {
+    "ARTICLE": "Article",
+    "VIDEO": "Vidéo",
+    "AUDIO": "Audio",
+    "SOCIAL": "Social",
+    "DOCUMENT": "Document"
+  },
+  "reliability": {
+    "label": {
+      "article": {
+        "signals": "Qualité de l'article",
+        "corroboration": "Corroboration",
+        "source": "Rédaction"
+      },
+      "source": {
+        "corroboration": "Corroboration",
+        "primacy": "Primauté",
+        "articleQuality": "Qualité des articles",
+        "manualOverride": "Ajustement manuel"
+      }
+    },
+    "badge": "Fiabilité : {{level}}",
+    "notRated": "Non noté",
+    "high": "Élevée",
+    "medium": "Moyenne",
+    "low": "Faible",
+    "tipNotRated": "Source {{source}} — pas encore notée par le système",
+    "tipScored": "Fiabilité {{pct}} % (source {{source}})",
+    "unknownSource": "inconnue",
+    "why": "Pourquoi cette note ?",
+    "articleTitle": "Note de l'article",
+    "sourceTitle": "Rédaction : {{name}}",
+    "confidence": {
+      "LOW": "Confiance faible",
+      "MEDIUM": "Confiance moyenne",
+      "HIGH": "Confiance élevée"
+    },
+    "evaluatedOn": {
+      "EXCERPT": "Évaluée sur l'extrait publié, pas sur l'article intégral."
+    },
+    "factor": {
+      "article": {
+        "signals": "Titre racoleur : {{sensationalism}} · faits sourcés : {{attribution}} · part factuelle : {{factuality}}.",
+        "corroboration_one": "Sujet couvert par {{count}} rédaction (pas encore recoupé).",
+        "corroboration_other": "Sujet couvert par {{count}} rédactions.",
+        "source": "Note de la rédaction qui publie l'article."
+      },
+      "source": {
+        "corroboration": "{{corroborated}} de ses {{total}} articles comparables ont été repris par une autre rédaction.",
+        "primacy": "Source d'origine sur {{primary}} des {{total}} sujets qu'elle partage avec d'autres rédactions.",
+        "articleQuality": "Qualité moyenne de {{analyzed}} articles analysés."
+      },
+      "manualOverride": "Note ajustée par l'équipe Ligne Claire : {{reason}}"
+    },
+    "reason": {
+      "INSUFFICIENT_DATA": "Pas encore assez de données ({{count}} sur {{required}} requis).",
+      "NOT_NEWS": "Ne s'applique pas : contenu de récit ou de culture, pas d'actualité.",
+      "NO_PEERS": "Ne s'applique pas : pas assez de médias comparables dans notre catalogue.",
+      "NOT_ANALYZED": "Article pas encore analysé.",
+      "SOURCE_NOT_RATED": "Rédaction pas encore notée."
+    }
+  },
+  "lang": {
+    "fr": "Français",
+    "en": "English",
+    "es": "Español",
+    "de": "Deutsch",
+    "it": "Italiano",
+    "pt": "Português",
+    "ar": "العربية",
+    "ru": "Русский",
+    "zh": "中文"
+  },
+  "ai": {
+    "policy": {
+      "NONE": "Charte : sans IA",
+      "ASSISTED": "Charte : IA assistée",
+      "GENERATED": "Charte : contenus IA",
+      "UNDECLARED": "Charte IA non déclarée"
+    },
+    "articleDisclosed": "IA déclarée",
+    "tip": "Selon la déclaration de la rédaction. Ligne Claire ne détecte pas automatiquement l'IA."
+  }
+}

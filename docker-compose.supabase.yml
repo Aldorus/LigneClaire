@@ -1,0 +1,103 @@
+# "Supabase + Vercel" deployment target: the VPS hosts ONLY the backends.
+#   - Database          → Supabase (PostGIS + pgvector enabled)
+#   - web + admin       → Vercel (static Vite builds)
+#   - core + aggregator + Caddy (TLS) → this VPS
+#
+# Run on the VPS:
+#   docker compose --env-file .env.prod -f docker-compose.supabase.yml up -d --build
+# DNS of the 2 subdomains api. + ops. → VPS, ports 80/443 open (Caddy handles TLS).
+name: ligne-claire
+
+services:
+  # Applies the Prisma migrations on Supabase through the DIRECT connection, then exits.
+  migrate:
+    image: ligne-claire/backend:core
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+      args: { APP: core }
+    working_dir: /app/packages/db
+    command: sh -c "pnpm exec prisma migrate deploy"
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      DIRECT_URL: ${DIRECT_URL}
+    restart: 'no'
+
+  core:
+    image: ligne-claire/backend:core
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+      args: { APP: core }
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      CORE_PORT: 4000
+      DATABASE_URL: ${DATABASE_URL}
+      DIRECT_URL: ${DIRECT_URL}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      # Google auth (public web): token verification + role by allowlist.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      ADMIN_EMAILS: ${ADMIN_EMAILS}
+      OPERATOR_EMAILS: ${OPERATOR_EMAILS}
+      AUTH_DEV_BYPASS: ${AUTH_DEV_BYPASS}
+      # Telemetry (PostHog) — server errors + usage. Empty = disabled.
+      POSTHOG_KEY: ${POSTHOG_KEY:-}
+      POSTHOG_HOST: ${POSTHOG_HOST:-https://eu.i.posthog.com}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  aggregator:
+    image: ligne-claire/backend:aggregator
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+      args: { APP: aggregator }
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      AGGREGATOR_PORT: 4001
+      DATABASE_URL: ${DATABASE_URL}
+      DIRECT_URL: ${DIRECT_URL}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      LLM_MODEL: ${LLM_MODEL}
+      LLM_MODEL_EXTRACT: ${LLM_MODEL_EXTRACT}
+      LLM_MODEL_MATCH: ${LLM_MODEL_MATCH}
+      LLM_MODEL_SYNTH: ${LLM_MODEL_SYNTH}
+      # LLM traces (Langfuse) — agents + reading for the admin. Empty = disabled.
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-https://cloud.langfuse.com}
+      LANGFUSE_ENV: production
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      ADMIN_EMAILS: ${ADMIN_EMAILS}
+      OPERATOR_EMAILS: ${OPERATOR_EMAILS}
+      AUTH_DEV_BYPASS: ${AUTH_DEV_BYPASS}
+      # Telemetry (PostHog) — server errors + usage. Empty = disabled.
+      POSTHOG_KEY: ${POSTHOG_KEY:-}
+      POSTHOG_HOST: ${POSTHOG_HOST:-https://eu.i.posthog.com}
+      DISPATCHER: ${DISPATCHER}
+      DISPATCHER_CONCURRENCY: ${DISPATCHER_CONCURRENCY}
+      DISPATCHER_MAX_PER_TICK: ${DISPATCHER_MAX_PER_TICK}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      CORE_DOMAIN: ${CORE_DOMAIN}
+      AGGREGATOR_DOMAIN: ${AGGREGATOR_DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile.api:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [core, aggregator]
+
+volumes:
+  caddy_data:
+  caddy_config:

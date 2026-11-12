@@ -1,0 +1,274 @@
+// Ligne Claire Prisma schema — ingestion tables (`aggregator` service) and product tables.
+// See "Aggregator spec" §2 (data model) and "Technical architecture" §9.
+//
+// The `aggregator` WRITES these tables; `core` READS them. PostgreSQL is
+// the single source of truth; PostGIS (geo) and pgvector (embeddings) via extensions.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  // `url`: application connection (through the PgBouncer pooler on Supabase, port 6543).
+  url        = env("DATABASE_URL")
+  // `directUrl`: DIRECT connection (port 5432) used by `prisma migrate`, which
+  // PgBouncer does not support. Locally, point it at the same database as DATABASE_URL.
+  directUrl  = env("DIRECT_URL")
+  extensions = [postgis, vector]
+}
+
+// --- Enumerations (mirror of @ligne-claire/domain) ---
+
+enum SourceKind {
+  PUBLISHER
+  WIRE
+  PLATFORM
+  INSTITUTION
+}
+
+// Editorial nature of a source: corroboration only applies to news (BR-011).
+enum CoverageType {
+  NEWS
+  FEATURE
+}
+
+// AI usage policy declared by the newsroom (BR-013).
+enum AiPolicy {
+  UNDECLARED
+  NONE
+  ASSISTED
+  GENERATED
+}
+
+enum FluxKind {
+  RSS
+  GDELT
+  YOUTUBE
+  PODCAST_RSS
+  API
+  HTML_SCRAPE
+}
+
+enum FluxStatus {
+  IDLE
+  RUNNING
+  ERROR
+  DISABLED
+}
+
+enum FluxRunStatus {
+  SUCCESS
+  PARTIAL
+  ERROR
+}
+
+enum RunTrigger {
+  SCHEDULED
+  MANUAL
+}
+
+enum MediaType {
+  ARTICLE
+  VIDEO
+  AUDIO
+  SOCIAL
+  DOCUMENT
+}
+
+enum EventSourceRole {
+  PRIMARY
+  REPOST
+  MENTION
+}
+
+// Editorial section (one per event), assigned by the classification agent.
+enum EventCategory {
+  INTERNATIONAL
+  POLITIQUE
+  ECONOMIE
+  SOCIETE
+  SCIENCES_TECH
+  CULTURE
+  SPORTS
+  SANTE
+}
+
+// --- Source: a media outlet / publisher / issuer. Carries the system reliability score. ---
+
+model Source {
+  id           String       @id @default(uuid()) @db.Uuid
+  name         String
+  domain       String       @unique
+  kind         SourceKind
+  defaultLang  String?      @map("default_lang")
+  country      String?
+  systemScore  Float?       @map("system_score")
+  // Score factors (BR-011): { factors, confidence, computedAt, manualOverride? }.
+  scoreFactors Json?        @map("score_factors")
+  coverageType CoverageType @default(NEWS) @map("coverage_type")
+  aiPolicy     AiPolicy     @default(UNDECLARED) @map("ai_policy")
+  aiPolicyUrl  String?      @map("ai_policy_url") // link to the published AI policy
+  createdAt    DateTime     @default(now()) @map("created_at")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  fluxes       Flux[]
+  eventSources EventSource[]
+
+  @@map("source")
+}
+
+// --- Flux: a configurable, pollable ingestion channel. ---
+
+model Flux {
+  id            String     @id @default(uuid()) @db.Uuid
+  name          String
+  kind          FluxKind
+  config        Json
+  // "Owner" source (e.g. Le Monde RSS). Null for an aggregator flux
+  // (GDELT, Google News) where sources are discovered per event.
+  sourceId      String?    @map("source_id") @db.Uuid
+  schedule      String
+  enabled       Boolean    @default(true)
+  status        FluxStatus @default(IDLE)
+  lastRunAt     DateTime?  @map("last_run_at")
+  lastSuccessAt DateTime?  @map("last_success_at")
+  nextRunAt     DateTime?  @map("next_run_at")
+  lastError     String?    @map("last_error")
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+
+  source       Source?       @relation(fields: [sourceId], references: [id])
+  runs         FluxRun[]
+  eventSources EventSource[]
+
+  // The Inngest dispatcher reads the `enabled` fluxes whose `next_run_at` is due.
+  @@index([enabled, nextRunAt])
+  @@map("flux")
+}
+
+// --- Event: an aggregated event / story. Deduplicated unit (N sources). ---
+
+model Event {
+  id                String                       @id @default(uuid()) @db.Uuid
+  title             String
+  summary           String?
+  dominantMediaType MediaType                    @map("dominant_media_type")
+  category          EventCategory?
+  firstPublishedAt  DateTime                     @map("first_published_at")
+  lang              String
+  places            Json                         @default("[]")
+  entities          Json                         @default("[]")
+  tags              String[]                     @default([])
+  // Key facts synthesized from the coverages (BR-006).
+  keyFacts          Json                         @default("[]") @map("key_facts")
+  // Multilingual embedding (pgvector) — dedup / clustering / similarity.
+  // Dimension 1024 (multilingual default such as e5-large) — to adjust to the
+  // chosen model (see Architecture §11, LLM provider to be decided).
+  embedding         Unsupported("vector(1024)")?
+  dedupKey          String                       @map("dedup_key")
+  createdAt         DateTime                     @default(now()) @map("created_at")
+  updatedAt         DateTime                     @updatedAt @map("updated_at")
+
+  eventSources EventSource[]
+
+  @@index([dedupKey])
+  @@index([firstPublishedAt])
+  @@map("event")
+}
+
+// --- EventSource: N-N link Event <-> Source. Carries the details of ONE coverage. ---
+
+model EventSource {
+  id          String          @id @default(uuid()) @db.Uuid
+  eventId     String          @map("event_id") @db.Uuid
+  sourceId    String          @map("source_id") @db.Uuid
+  fluxId      String          @map("flux_id") @db.Uuid
+  mediaType   MediaType       @map("media_type")
+  url         String
+  title       String
+  summary     String?
+  publishedAt DateTime        @map("published_at")
+  role        EventSourceRole @default(REPOST)
+  // Article signals (BR-012/013): sensationalism, attribution, factuality, aiDisclosure.
+  signals     Json?
+  raw         Json?
+  createdAt   DateTime        @default(now()) @map("created_at")
+
+  event  Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  source Source @relation(fields: [sourceId], references: [id])
+  flux   Flux   @relation(fields: [fluxId], references: [id])
+
+  // Coverage uniqueness: a source covers an event only once per URL.
+  @@unique([eventId, sourceId, url])
+  @@index([sourceId])
+  @@map("event_source")
+}
+
+// --- FluxRun: business execution log of a flux. ---
+
+model FluxRun {
+  id            String        @id @default(uuid()) @db.Uuid
+  fluxId        String        @map("flux_id") @db.Uuid
+  startedAt     DateTime      @default(now()) @map("started_at")
+  finishedAt    DateTime?     @map("finished_at")
+  status        FluxRunStatus @default(SUCCESS)
+  fetchedCount  Int           @default(0) @map("fetched_count")
+  eventsCreated Int           @default(0) @map("events_created")
+  eventsUpdated Int           @default(0) @map("events_updated")
+  // Already-known entries (existing coverage) — skipped, neither created nor updated.
+  skippedCount  Int           @default(0) @map("skipped_count")
+  error         String?
+  trigger       RunTrigger    @default(SCHEDULED)
+
+  flux Flux @relation(fields: [fluxId], references: [id], onDelete: Cascade)
+
+  @@index([fluxId, startedAt])
+  @@map("flux_run")
+}
+
+// --- User accounts (public web) & preferences ---
+
+/// Public web user, created/updated on Google login (upsert by `googleSub`).
+/// Auth is still verified through the ID token; this table persists identity + preferences.
+model User {
+  id          String    @id @default(uuid()) @db.Uuid
+  googleSub   String    @unique @map("google_sub") // Google account id (stable)
+  email       String    @unique
+  name        String?
+  createdAt   DateTime  @default(now()) @map("created_at")
+  lastLoginAt DateTime? @map("last_login_at")
+
+  preferences UserPreferences?
+
+  @@map("users") // `user` is a reserved word in Postgres → `users` table
+}
+
+/// 1:1 preferences of a user. Persistent mirror of the web filters +
+/// personalization (languages, followed topics/sources) — basis of the noise-free feed.
+model UserPreferences {
+  userId            String   @id @map("user_id") @db.Uuid
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Default filters on open
+  multiSourceOnly   Boolean  @default(false) @map("multi_source_only")
+  defaultRangeDays  Int?     @map("default_range_days") // null = current day; N = last N days
+  // Personalization
+  contentLangs      String[] @default([]) @map("content_langs") // BCP-47, e.g. ["fr","en"]
+  followedTopics    String[] @default([]) @map("followed_topics") // followed topics/tags
+  followedSourceIds String[] @default([]) @map("followed_source_ids") @db.Uuid // followed sources
+  followedLocations String[] @default([]) @map("followed_locations") // favourite places (names)
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  @@map("user_preferences")
+}
+
+/// App settings editable from the admin (e.g. `reliability`: BR-011/012 weights and thresholds).
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+  updatedBy String?  @map("updated_by") // admin's email
+
+  @@map("app_setting")
+}

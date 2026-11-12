@@ -1,0 +1,42 @@
+{
+  "name": "@ligne-claire/admin",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "codegen": "graphql-codegen --config codegen.ts",
+    "build": "graphql-codegen --config codegen.ts && vite build",
+    "dev": "graphql-codegen --config codegen.ts && vite --port ${ADMIN_PORT:-5174}",
+    "preview": "vite preview",
+    "typecheck": "graphql-codegen --config codegen.ts && tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "clean": "rm -rf dist .turbo node_modules *.tsbuildinfo src/gql"
+  },
+  "dependencies": {
+    "@graphql-typed-document-node/core": "^3.2.0",
+    "@ligne-claire/domain": "workspace:*",
+    "@ligne-claire/ui": "workspace:*",
+    "@mantine/core": "^7.15.2",
+    "@mantine/form": "^7.15.2",
+    "@mantine/hooks": "^7.15.2",
+    "@mantine/notifications": "^7.15.2",
+    "@tabler/icons-react": "^3.24.0",
+    "graphql": "^16.9.0",
+    "posthog-js": "^1.438.12",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0",
+    "urql": "^4.1.0"
+  },
+  "devDependencies": {
+    "@graphql-codegen/cli": "^5.0.3",
+    "@graphql-codegen/client-preset": "^4.5.1",
+    "@ligne-claire/config": "workspace:*",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "eslint": "^9.17.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}

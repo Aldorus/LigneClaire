@@ -1,0 +1,53 @@
+{
+  "name": "@ligne-claire/aggregator",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "dotenv -e ../../.env -- tsx watch src/index.ts",
+    "start": "dotenv -e ../../.env -- node dist/index.js",
+    "typecheck": "tsc -p tsconfig.check.json",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "clean": "rm -rf dist .turbo node_modules *.tsbuildinfo",
+    "seed": "dotenv -e ../../.env -- tsx scripts/seed.ts",
+    "seed:sources": "dotenv -e ../../.env -- tsx scripts/seed-sources.ts",
+    "seed:feeds": "dotenv -e ../../.env -- tsx scripts/seed-feeds.ts",
+    "seed:media": "dotenv -e ../../.env -- tsx scripts/seed-media.ts",
+    "ingest:once": "dotenv -e ../../.env -- tsx scripts/ingest-once.ts",
+    "enrich:places": "dotenv -e ../../.env -- tsx scripts/enrich-places.ts",
+    "classify:categories": "dotenv -e ../../.env -- tsx scripts/classify-categories.ts",
+    "dedupe:places": "dotenv -e ../../.env -- tsx scripts/dedupe-places.ts",
+    "dispatch:once": "dotenv -e ../../.env -- tsx scripts/dispatch-once.ts",
+    "synth:events": "dotenv -e ../../.env -- tsx scripts/synth-events.ts",
+    "score:sources": "dotenv -e ../../.env -- tsx scripts/score-sources.ts",
+    "score:articles": "dotenv -e ../../.env -- tsx scripts/score-articles.ts"
+  },
+  "dependencies": {
+    "@langfuse/client": "^5.14.0",
+    "@ligne-claire/agents": "workspace:*",
+    "@ligne-claire/auth": "workspace:*",
+    "@ligne-claire/db": "workspace:*",
+    "@ligne-claire/domain": "workspace:*",
+    "@ligne-claire/graphql-contracts": "workspace:*",
+    "@ligne-claire/telemetry": "workspace:^",
+    "@pothos/core": "^4.3.0",
+    "cron-parser": "^4.9.0",
+    "graphql": "^16.9.0",
+    "graphql-scalars": "^1.24.0",
+    "graphql-yoga": "^5.10.4",
+    "inngest": "^3.27.4",
+    "rss-parser": "^3.13.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@ligne-claire/config": "workspace:*",
+    "@types/node": "^22.10.2",
+    "dotenv-cli": "^8.0.0",
+    "eslint": "^9.17.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

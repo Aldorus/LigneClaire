@@ -1,0 +1,146 @@
+# Prod deployment (single VPS). Run:
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+# DNS of the 4 subdomains → server, ports 80/443 open (Caddy handles TLS).
+name: ligne-claire
+
+services:
+  db:
+    build:
+      context: .
+      dockerfile: docker/postgres/Dockerfile
+    image: ligne-claire/postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Applies the Prisma migrations then exits (the backends wait for it to succeed).
+  migrate:
+    image: ligne-claire/backend:core
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+      args: { APP: core }
+    working_dir: /app/packages/db
+    command: sh -c "pnpm exec prisma migrate deploy"
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      DIRECT_URL: ${DIRECT_URL}
+    depends_on:
+      db: { condition: service_healthy }
+    restart: 'no'
+
+  core:
+    image: ligne-claire/backend:core
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+      args: { APP: core }
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      CORE_PORT: 4000
+      DATABASE_URL: ${DATABASE_URL}
+      DIRECT_URL: ${DIRECT_URL}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      # Google auth (public web): token verification + role by allowlist.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      ADMIN_EMAILS: ${ADMIN_EMAILS}
+      OPERATOR_EMAILS: ${OPERATOR_EMAILS}
+      AUTH_DEV_BYPASS: ${AUTH_DEV_BYPASS}
+      # Telemetry (PostHog) — server errors + usage. Empty = disabled.
+      POSTHOG_KEY: ${POSTHOG_KEY:-}
+      POSTHOG_HOST: ${POSTHOG_HOST:-https://eu.i.posthog.com}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  aggregator:
+    image: ligne-claire/backend:aggregator
+    build:
+      context: .
+      dockerfile: deploy/backend.Dockerfile
+      args: { APP: aggregator }
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      AGGREGATOR_PORT: 4001
+      DATABASE_URL: ${DATABASE_URL}
+      CORS_ORIGINS: ${CORS_ORIGINS}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      LLM_MODEL: ${LLM_MODEL}
+      LLM_MODEL_EXTRACT: ${LLM_MODEL_EXTRACT}
+      LLM_MODEL_MATCH: ${LLM_MODEL_MATCH}
+      LLM_MODEL_SYNTH: ${LLM_MODEL_SYNTH}
+      # LLM traces (Langfuse) — agents + reading for the admin. Empty = disabled.
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-https://cloud.langfuse.com}
+      LANGFUSE_ENV: production
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      ADMIN_EMAILS: ${ADMIN_EMAILS}
+      OPERATOR_EMAILS: ${OPERATOR_EMAILS}
+      AUTH_DEV_BYPASS: ${AUTH_DEV_BYPASS}
+      # Telemetry (PostHog) — server errors + usage. Empty = disabled.
+      POSTHOG_KEY: ${POSTHOG_KEY:-}
+      POSTHOG_HOST: ${POSTHOG_HOST:-https://eu.i.posthog.com}
+      DISPATCHER: ${DISPATCHER}
+      DISPATCHER_CONCURRENCY: ${DISPATCHER_CONCURRENCY}
+      DISPATCHER_MAX_PER_TICK: ${DISPATCHER_MAX_PER_TICK}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    image: ligne-claire/frontend:web
+    build:
+      context: .
+      dockerfile: deploy/frontend.Dockerfile
+      args:
+        APP: web
+        VITE_CORE_URL: ${VITE_CORE_URL}
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID}
+        VITE_POSTHOG_KEY: ${VITE_POSTHOG_KEY:-}
+        VITE_POSTHOG_HOST: ${VITE_POSTHOG_HOST:-https://eu.i.posthog.com}
+    restart: unless-stopped
+
+  admin:
+    image: ligne-claire/frontend:admin
+    build:
+      context: .
+      dockerfile: deploy/frontend.Dockerfile
+      args:
+        APP: admin
+        VITE_AGGREGATOR_URL: ${VITE_AGGREGATOR_URL}
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID}
+        VITE_POSTHOG_KEY: ${VITE_POSTHOG_KEY:-}
+        VITE_POSTHOG_HOST: ${VITE_POSTHOG_HOST:-https://eu.i.posthog.com}
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      WEB_DOMAIN: ${WEB_DOMAIN}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN}
+      CORE_DOMAIN: ${CORE_DOMAIN}
+      AGGREGATOR_DOMAIN: ${AGGREGATOR_DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [web, admin, core, aggregator]
+
+volumes:
+  db_data:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,11 @@
+# Reverse proxy + TLS for the Supabase/Vercel target: only the 2 backends are
+# hosted on the VPS (`web` and `admin` are served by Vercel).
+# Requires DNS records (api. and ops.) pointing to the VPS and ports 80/443 open.
+
+{$CORE_DOMAIN} {
+	reverse_proxy core:4000
+}
+
+{$AGGREGATOR_DOMAIN} {
+	reverse_proxy aggregator:4001
+}

@@ -1,0 +1,23 @@
+services:
+  db:
+    build:
+      context: ./docker/postgres
+    image: ligne-claire/postgres:16
+    container_name: ligne-claire-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ligne_claire
+      POSTGRES_PASSWORD: ligne_claire
+      POSTGRES_DB: ligne_claire
+    ports:
+      - '5432:5432'
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ligne_claire -d ligne_claire']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db_data:

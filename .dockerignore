@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/.turbo
+**/*.tsbuildinfo
+**/src/gql
+**/src/generated
+.git
+.env
+.env.*
+!.env.prod.example
+docker/postgres
+**/coverage
+**/playwright-report
