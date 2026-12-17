@@ -80,6 +80,8 @@ const HomeMapQuery = graphql(`
 `);
 
 const PAGE_SIZE = 10;
+/** Interval of the automatic refresh of the feed and the map. */
+const AUTO_REFRESH_MS = 60_000;
 const DAY_MS = 24 * 3600 * 1000;
 
 function startOfDayISO(d: Date): string {
@@ -220,11 +222,28 @@ export const Home = () => {
   // → reveals the floating list on the right.
   const mapFiltered = mapView && (Boolean(place) || Boolean(country) || Boolean(bbox));
 
-  const [feedRes] = useQuery({
+  const [feedRes, reexecuteFeed] = useQuery({
     query: HomeFeedQuery,
     variables: { page: { offset: (page - 1) * PAGE_SIZE, limit: PAGE_SIZE }, feedFilter },
   });
-  const [mapRes] = useQuery({ query: HomeMapQuery, variables: { mapFilter } });
+  const [mapRes, reexecuteMap] = useQuery({ query: HomeMapQuery, variables: { mapFilter } });
+
+  // No push channel yet (subscriptions not implemented in `core`): refresh the displayed
+  // data every minute and when the tab becomes visible again. `network-only` bypasses
+  // urql's document cache, which would otherwise serve the same result forever.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      reexecuteFeed({ requestPolicy: 'network-only' });
+      reexecuteMap({ requestPolicy: 'network-only' });
+    };
+    const timer = window.setInterval(refresh, AUTO_REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [reexecuteFeed, reexecuteMap]);
 
   // urql empties `data` when the variables change: the previous data
   // stays displayed during the reload (no empty flash, and the
@@ -253,12 +272,14 @@ export const Home = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [page]);
 
+  // Time of the last successful refresh of the feed (not the page load time).
   const nowLabel = useMemo(
     () =>
       new Intl.DateTimeFormat(currentLocale(), { hour: '2-digit', minute: '2-digit' }).format(
         new Date(),
       ),
-    [],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [feedRes.data],
   );
 
   const viewToggle = (
