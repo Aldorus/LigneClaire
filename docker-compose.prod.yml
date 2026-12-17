@@ -6,8 +6,8 @@ name: ligne-claire
 services:
   db:
     build:
-      context: .
-      dockerfile: docker/postgres/Dockerfile
+      context: ./docker/postgres
+      dockerfile: Dockerfile
     image: ligne-claire/postgres:16
     restart: unless-stopped
     environment:
