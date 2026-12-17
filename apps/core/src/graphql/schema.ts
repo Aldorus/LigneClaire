@@ -41,6 +41,21 @@ const PageInput = builder.inputType('PageInput', {
   }),
 });
 
+// Public API: bound the page so an anonymous caller cannot request huge result sets.
+const MAX_PAGE_SIZE = 100;
+const MAX_OFFSET = 10_000;
+
+/** Clamped Prisma pagination from a (client-provided) `PageInput`. */
+export function pageArgs(
+  page: { offset?: number | null; limit?: number | null } | null | undefined,
+): { skip: number; take: number } {
+  const clamp = (n: number, min: number, max: number) => Math.min(Math.max(n, min), max);
+  return {
+    skip: clamp(page?.offset ?? 0, 0, MAX_OFFSET),
+    take: clamp(page?.limit ?? 20, 1, MAX_PAGE_SIZE),
+  };
+}
+
 interface FeedFilterValue {
   mediaType?: MediaType | null;
   category?: EventCategory | null;
@@ -283,8 +298,7 @@ builder.queryType({
           ctx.prisma.event.findMany({
             where,
             orderBy: { firstPublishedAt: 'desc' },
-            skip: args.page?.offset ?? 0,
-            take: args.page?.limit ?? 20,
+            ...pageArgs(args.page),
           }),
           ctx.prisma.event.count({ where }),
         ]);
@@ -325,8 +339,7 @@ builder.queryType({
           ctx.prisma.event.findMany({
             where,
             orderBy: { firstPublishedAt: 'desc' },
-            skip: args.page?.offset ?? 0,
-            take: args.page?.limit ?? 20,
+            ...pageArgs(args.page),
           }),
           ctx.prisma.event.count({ where }),
         ]);

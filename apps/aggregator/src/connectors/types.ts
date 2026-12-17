@@ -44,6 +44,19 @@ export interface NormalizedEntry {
 }
 
 /**
+ * True for an absolute http(s) URL. Feed links are third-party input rendered as
+ * `href` by the frontends: anything else (`javascript:`, `data:`…) must never be stored.
+ */
+export function isHttpUrl(value: string): boolean {
+  try {
+    const { protocol } = new URL(value);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Common interface of all connectors (one implementation per `kind`).
  * See "Aggregator spec" §4.
  */

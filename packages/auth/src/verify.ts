@@ -45,7 +45,8 @@ export async function authenticateRequest(
   try {
     const ticket = await getClient(clientId).verifyIdToken({ idToken: token, audience: clientId });
     const payload = ticket.getPayload();
-    if (!payload?.email) return null;
+    // Roles are granted by email: only trust an address Google has verified.
+    if (!payload?.email || payload.email_verified !== true) return null;
     return {
       sub: payload.sub,
       email: payload.email,

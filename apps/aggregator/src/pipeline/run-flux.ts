@@ -12,7 +12,7 @@ import {
 import type { ArticleSignals, RunTrigger, SourceKind } from '@ligne-claire/domain';
 import { captureError, captureEvent } from '@ligne-claire/telemetry';
 import { getConnector } from '../connectors/index.js';
-import type { NormalizedEntry } from '../connectors/types.js';
+import { isHttpUrl, type NormalizedEntry } from '../connectors/types.js';
 import { computeDedupKey } from './dedup.js';
 import { findMatchingEvent, isEventMatchingEnabled, MATCH_WINDOW_HOURS } from './matching.js';
 import { computeNextRunAt } from './scheduling.js';
@@ -286,7 +286,7 @@ async function runFluxTraced(fluxId: string, trigger: RunTrigger): Promise<FluxR
     for (const entry of entries) {
       try {
         const normalized = connector.normalize(entry);
-        if (!normalized) continue;
+        if (!normalized || !isHttpUrl(normalized.url)) continue;
         const results = await ingestEntry(prisma, flux, normalized);
         if (results.length === 0) {
           skipped += 1; // item without a reported event
