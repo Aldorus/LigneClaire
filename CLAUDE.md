@@ -163,6 +163,8 @@ DISPATCHER=true               # + DISPATCHER_CONCURRENCY / _MAX_PER_TICK / _INTE
 
 then start the aggregator (`pnpm --filter @ligne-claire/aggregator dev`). A controlled
 manual tick: `pnpm --filter @ligne-claire/aggregator dispatch:once [maxPerTick] [concurrency]`.
+Publishers that block the VPS's datacenter IP or dropped their RSS (La Presse, Le Devoir,
+National Post) use **Google News RSS** queries as flux URL (see `deploy/DEPLOY.md`, Known issues).
 For a large bulk run **without LLM cost**: `CLAIM_EXTRACTION=false MATCH_ON_INGEST=false
 ENRICH_ON_INGEST=false` (no decomposition/semantic dedup/geolocation, but fast and free).
 In prod, replace it with the Inngest functions (`src/inngest/functions.ts`) for durability.

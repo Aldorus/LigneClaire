@@ -32,7 +32,12 @@ What it does: builds the PostGIS+pgvector database, applies the **Prisma migrati
 (`migrate` service), starts `core`/`aggregator`/`web`/`admin`, and `caddy`, which obtains
 the TLS certificates and routes each subdomain.
 
-Checks: `docker compose -f docker-compose.prod.yml ps`, then open `https://<WEB_DOMAIN>`.
+Always pass `--env-file .env.prod`: Compose only reads `.env` by default, so without it
+every variable is blank (e.g. Postgres refuses to start without `POSTGRES_PASSWORD`).
+The two targets use **different compose files and different `.env.prod` contents**: do not
+mix them (Target B has no local database, so no `POSTGRES_*`).
+
+Checks: `docker compose --env-file .env.prod -f docker-compose.prod.yml ps`, then open `https://<WEB_DOMAIN>`.
 
 ## Google OIDC (required unless bypassed)
 
@@ -136,7 +141,13 @@ framework + **SPA rewrites** — required so that `/event/:id` does not return a
   not served over HTTP yet. In prod we use the **in-process dispatcher**
   (`DISPATCHER=true`). Moving to Inngest = wire an `/api/inngest` endpoint + a worker.
 - **Blocked feeds** (anti-bot 403: Les Échos, Libération…): keep them disabled or
-  go through a proxy/dedicated API.
+  go through a proxy/dedicated API. Publishers that block **datacenter IPs** (La Presse,
+  Le Devoir: 403 from the VPS while fine from a home IP) or removed their RSS (National Post)
+  are ingested through a **Google News RSS query** instead
+  (`https://news.google.com/rss/search?q=site:<domain>[/section]+when:1d&hl=…&gl=CA&ceid=…`).
+  Changing a flux URL in `apps/aggregator/data/feeds.ts` does not update existing rows
+  (seed is idempotent by name): add a Prisma migration that updates `flux.config.url`.
+  A feed URL that returns an HTML page now fails with an explicit error.
 - **YouTube**: via the channel RSS feed (metadata); the Data API v3 (transcripts) is still to do.
 - **Secrets**: `.env.prod` contains secrets → kept out of Git (already in `.gitignore` via `.env.*`).
   For a "serious" prod, use the host's secret manager.
