@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useQuery } from 'urql';
 import { graphql } from '../gql';
 import { identifyUser } from './analytics';
+import { openConsentBanner, useConsent } from './consent';
 import { getAuthToken, setAuthToken } from './urql';
 
 /**
@@ -149,6 +150,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     requestPolicy: 'cache-and-network',
   });
   const initialized = useRef(false);
+  const consented = useConsent('thirdparty');
 
   const handleCredential = useCallback(
     (resp: { credential: string }) => {
@@ -161,7 +163,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    if (!CLIENT_ID || initialized.current) return;
+    // The Google script is third-party: only loaded once the visitor has accepted.
+    if (!CLIENT_ID || !consented || initialized.current) return;
     const init = (): boolean => {
       const api = gis();
       if (!api?.accounts?.id) return false;
@@ -188,7 +191,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       script.onload = () => init();
       document.head.appendChild(script);
     }
-  }, [handleCredential]);
+  }, [handleCredential, consented]);
 
   const refetch = useCallback(() => reexecuteMe({ requestPolicy: 'network-only' }), [reexecuteMe]);
   const signIn = useCallback(() => gis()?.accounts?.id?.prompt(), []);
@@ -227,6 +230,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export function AuthControls() {
   const { t } = useTranslation();
   const { viewer, fetching, configured, signOut } = useAuth();
+  const consented = useConsent('thirdparty');
   if (!configured) return null;
   // Probable session (stored token or past sign-in) being verified:
   // show nothing rather than "Sign in" to avoid a flash on refresh.
@@ -246,6 +250,13 @@ export function AuthControls() {
           <Menu.Item onClick={signOut}>{t('header.signOut')}</Menu.Item>
         </Menu.Dropdown>
       </Menu>
+    );
+  }
+  if (!consented) {
+    return (
+      <Button variant="default" size="xs" radius="xl" onClick={openConsentBanner}>
+        {t('consent.signIn')}
+      </Button>
     );
   }
   return (

@@ -1,4 +1,10 @@
 {
+  "consent": {
+    "signIn": "Sign in with Google",
+    "manage": "Privacy choices",
+    "youtube": "Playing this video loads YouTube (Google).",
+    "youtubeAccept": "Allow third-party services"
+  },
   "common": {
     "error": "Error",
     "loadMore": "Load more",
@@ -24,7 +30,10 @@
     "sports": "Sports",
     "sante": "Health"
   },
-  "view": { "map": "Map", "list": "List" },
+  "view": {
+    "map": "Map",
+    "list": "List"
+  },
   "period": {
     "label": "Period",
     "allDates": "All dates",

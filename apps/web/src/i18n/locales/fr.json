@@ -1,4 +1,10 @@
 {
+  "consent": {
+    "signIn": "Se connecter avec Google",
+    "manage": "Confidentialité",
+    "youtube": "La lecture de cette vidéo charge YouTube (Google).",
+    "youtubeAccept": "Autoriser les services tiers"
+  },
   "common": {
     "error": "Erreur",
     "loadMore": "Charger plus",
@@ -24,7 +30,10 @@
     "sports": "Sports",
     "sante": "Santé"
   },
-  "view": { "map": "Carte", "list": "Liste" },
+  "view": {
+    "map": "Carte",
+    "list": "Liste"
+  },
   "period": {
     "label": "Période",
     "allDates": "Toutes dates",

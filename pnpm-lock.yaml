@@ -292,6 +292,9 @@ importers:
       urql:
         specifier: ^4.1.0
         version: 4.2.2(@urql/core@5.2.0(graphql@16.14.2))(react@18.3.1)
+      vanilla-cookieconsent:
+        specifier: ^3.3.1
+        version: 3.3.1
       world-atlas:
         specifier: ^2.0.2
         version: 2.0.2
@@ -8617,6 +8620,12 @@ packages:
     deprecated: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
     hasBin: true
 
+  vanilla-cookieconsent@3.3.1:
+    resolution:
+      {
+        integrity: sha512-gfen9i8ulD6grHFKSTL/CWuZX1/Bcsc8DNRr0s68QTqGNFWtQSxqK9vrkmi/t3elpjE9D3Q0YG8wq5ZF6HJN7Q==,
+      }
+
   vfile-message@4.0.3:
     resolution:
       {
@@ -14428,6 +14437,8 @@ snapshots:
   uuid@11.1.1: {}
 
   uuid@9.0.1: {}
+
+  vanilla-cookieconsent@3.3.1: {}
 
   vfile-message@4.0.3:
     dependencies:

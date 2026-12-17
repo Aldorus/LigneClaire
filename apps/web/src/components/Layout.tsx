@@ -5,6 +5,7 @@ import { Link, Outlet, useLocation, useNavigate, useSearchParams } from 'react-r
 import { useTranslation } from 'react-i18next';
 import { LogoMark, semanticColors, typography } from '@ligne-claire/ui';
 import { AuthControls } from '../lib/auth';
+import { openConsentBanner } from '../lib/consent';
 import { CATEGORIES, DEFAULT_CATEGORY } from '../lib/categories';
 import { SUPPORTED_LANGS } from '../i18n';
 
@@ -136,7 +137,7 @@ const LangSwitcher = () => {
   const { t, i18n } = useTranslation();
   const current = (i18n.language || 'fr').slice(0, 2).toUpperCase();
   return (
-    <Menu position="bottom-end" width={130} shadow="md" radius="md">
+    <Menu position="bottom-end" width={170} shadow="md" radius="md">
       <Menu.Target>
         <Group gap={6} wrap="nowrap" style={{ cursor: 'pointer', flexShrink: 0 }}>
           <Text fz={11} fw={600} c={semanticColors.inkMuted}>
@@ -155,6 +156,8 @@ const LangSwitcher = () => {
             {t(`lang.${l}`)}
           </Menu.Item>
         ))}
+        <Menu.Divider />
+        <Menu.Item onClick={openConsentBanner}>{t('consent.manage')}</Menu.Item>
       </Menu.Dropdown>
     </Menu>
   );

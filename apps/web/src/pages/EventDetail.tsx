@@ -24,6 +24,7 @@ import { AiIndicators } from '../components/AiIndicators';
 import { LoadingBar } from '../components/Loading';
 import { ReliabilityBadge } from '../components/ReliabilityBadge';
 import { graphql } from '../gql';
+import { openConsentBanner, useConsent } from '../lib/consent';
 import { fmtDate, youtubeId } from '../lib/format';
 
 const EventQuery = graphql(`
@@ -96,6 +97,7 @@ const roleColor: Record<string, string> = { PRIMARY: 'teal', REPOST: 'gray', MEN
  */
 export const EventDetail = ({ onClose }: { onClose?: () => void }) => {
   const { t } = useTranslation();
+  const consented = useConsent('thirdparty');
   const navigate = useNavigate();
   const { id = '' } = useParams();
   const [result] = useQuery({ query: EventQuery, variables: { id } });
@@ -179,10 +181,20 @@ export const EventDetail = ({ onClose }: { onClose?: () => void }) => {
           </Text>
         </Group>
 
-        {ytId && (
+        {ytId && !consented && (
+          <Card withBorder maw={720}>
+            <Stack gap="xs" align="flex-start">
+              <Text size="sm">{t('consent.youtube')}</Text>
+              <Button variant="default" size="xs" onClick={openConsentBanner}>
+                {t('consent.youtubeAccept')}
+              </Button>
+            </Stack>
+          </Card>
+        )}
+        {ytId && consented && (
           <AspectRatio ratio={16 / 9} maw={720}>
             <iframe
-              src={`https://www.youtube.com/embed/${ytId}`}
+              src={`https://www.youtube-nocookie.com/embed/${ytId}`}
               title={medioItem.title}
               style={{ border: 0, borderRadius: 8 }}
               allowFullScreen
