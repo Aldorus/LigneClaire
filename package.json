@@ -2,6 +2,7 @@
   "name": "ligne-claire",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Ligne Claire — news aggregator focused on understanding an event in its context",
   "packageManager": "pnpm@9.15.0",

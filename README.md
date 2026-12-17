@@ -47,3 +47,7 @@ pnpm dev                  # runs the apps in development
 | `pnpm test`                   | Tests (vitest)             |
 | `pnpm format`                 | Prettier (write)           |
 | `pnpm db:up` / `pnpm db:down` | Start / stop the database  |
+
+## License
+
+[MIT](LICENSE) © 2026 Aldous
