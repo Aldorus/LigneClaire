@@ -62,7 +62,13 @@ export async function fetchFeedText(url: string, options: FetchFeedOptions = {})
     // mid-transfer is interrupted.
     const bytes = new Uint8Array(await res.arrayBuffer());
     const head = new TextDecoder('latin1').decode(bytes.subarray(0, 200));
-    return decode(bytes, detectCharset(res.headers.get('content-type'), head));
+    const text = decode(bytes, detectCharset(res.headers.get('content-type'), head));
+    // A dead feed URL often redirects to an HTML page: fail with a clear message
+    // instead of a cryptic XML parser error.
+    if (/^\s*(<!doctype html|<html[\s>])/i.test(text)) {
+      throw new Error(`Feed ${url}: response is an HTML page, not a feed`);
+    }
+    return text;
   } catch (err) {
     if (signal.aborted) {
       throw new Error(`Feed ${url}: timed out after ${timeoutMs} ms`, { cause: err });

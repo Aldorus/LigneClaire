@@ -681,44 +681,45 @@ export const FEEDS: FeedSeed[] = [
     category: 'culture',
   },
   {
+    // La Presse / Le Devoir block datacenter IPs (403): Google News query per site/section.
     name: 'La Presse — Actualités',
-    url: 'https://www.lapresse.ca/actualites/rss',
+    url: 'https://news.google.com/rss/search?q=site:lapresse.ca/actualites+when:1d&hl=fr-CA&gl=CA&ceid=CA:fr',
     lang: 'fr',
     category: 'news',
   },
   {
     name: 'La Presse — International',
-    url: 'https://www.lapresse.ca/international/rss',
+    url: 'https://news.google.com/rss/search?q=site:lapresse.ca/international+when:1d&hl=fr-CA&gl=CA&ceid=CA:fr',
     lang: 'fr',
     category: 'news',
   },
   {
     name: 'La Presse — Affaires',
-    url: 'https://www.lapresse.ca/affaires/rss',
+    url: 'https://news.google.com/rss/search?q=site:lapresse.ca/affaires+when:1d&hl=fr-CA&gl=CA&ceid=CA:fr',
     lang: 'fr',
     category: 'business',
   },
   {
     name: 'La Presse — Sports',
-    url: 'https://www.lapresse.ca/sports/rss',
+    url: 'https://news.google.com/rss/search?q=site:lapresse.ca/sports+when:1d&hl=fr-CA&gl=CA&ceid=CA:fr',
     lang: 'fr',
     category: 'sports',
   },
   {
     name: 'La Presse — Arts',
-    url: 'https://www.lapresse.ca/arts/rss',
+    url: 'https://news.google.com/rss/search?q=site:lapresse.ca/arts+when:1d&hl=fr-CA&gl=CA&ceid=CA:fr',
     lang: 'fr',
     category: 'culture',
   },
   {
     name: 'Le Devoir — Manchettes',
-    url: 'https://www.ledevoir.com/rss/manchettes.xml',
+    url: 'https://news.google.com/rss/search?q=site:ledevoir.com+when:1d&hl=fr-CA&gl=CA&ceid=CA:fr',
     lang: 'fr',
     category: 'news',
   },
   {
     name: 'Le Devoir — Politique',
-    url: 'https://www.ledevoir.com/rss/section/politique.xml',
+    url: 'https://news.google.com/rss/search?q=site:ledevoir.com/politique+when:1d&hl=fr-CA&gl=CA&ceid=CA:fr',
     lang: 'fr',
     category: 'news',
   },
@@ -832,7 +833,8 @@ export const FEEDS: FeedSeed[] = [
   },
   {
     name: 'National Post',
-    url: 'https://nationalpost.com/feed/',
+    // Native RSS removed by the publisher (HTML homepage + robots.txt disallow): Google News query.
+    url: 'https://news.google.com/rss/search?q=site:nationalpost.com+when:1d&hl=en-CA&gl=CA&ceid=CA:en',
     lang: 'en',
     category: 'news',
   },
