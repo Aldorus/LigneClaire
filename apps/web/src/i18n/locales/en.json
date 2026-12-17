@@ -153,6 +153,7 @@
       "manualOverride": "Rating adjusted by the Ligne Claire team: {{reason}}"
     },
     "reason": {
+      "SINGLE_SOURCE": "Only one newsroom covers this topic: it neither lowers nor raises the score.",
       "INSUFFICIENT_DATA": "Not enough data yet ({{count}} of {{required}} required).",
       "NOT_NEWS": "Not applicable: storytelling or culture content, not news.",
       "NO_PEERS": "Not applicable: not enough comparable outlets in our catalogue.",

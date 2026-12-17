@@ -286,7 +286,7 @@ export function computeArticleReliability(
   config: ReliabilityConfig,
 ): ReliabilityResult {
   const w = config.articleWeights;
-  const [one, two, three] = config.corroborationScale;
+  const [, two, three] = config.corroborationScale;
   const factors: ReliabilityFactor[] = [
     input.signals
       ? {
@@ -311,10 +311,12 @@ export function computeArticleReliability(
         },
     {
       key: 'corroboration',
-      applicable: input.eventSources > 0,
-      value: input.eventSources >= 3 ? three : input.eventSources === 2 ? two : one,
+      // A single newsroom proves nothing (same principle as the newsroom score:
+      // lack of pickup is not evidence): corroboration only raises the score from 2 newsrooms.
+      applicable: input.eventSources >= 2,
+      value: input.eventSources >= 3 ? three : input.eventSources === 2 ? two : null,
       weight: w.corroboration,
-      reason: null,
+      reason: input.eventSources >= 2 ? null : 'SINGLE_SOURCE',
       detail: { sources: input.eventSources },
     },
     input.sourceScore != null

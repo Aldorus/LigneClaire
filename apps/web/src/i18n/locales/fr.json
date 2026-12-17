@@ -153,6 +153,7 @@
       "manualOverride": "Note ajustée par l'équipe Ligne Claire : {{reason}}"
     },
     "reason": {
+      "SINGLE_SOURCE": "Un seul média couvre ce sujet : il ne pénalise pas la note, mais ne la relève pas non plus.",
       "INSUFFICIENT_DATA": "Pas encore assez de données ({{count}} sur {{required}} requis).",
       "NOT_NEWS": "Ne s'applique pas : contenu de récit ou de culture, pas d'actualité.",
       "NO_PEERS": "Ne s'applique pas : pas assez de médias comparables dans notre catalogue.",

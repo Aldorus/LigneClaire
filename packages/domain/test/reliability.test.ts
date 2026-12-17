@@ -85,6 +85,15 @@ describe('computeArticleReliability (BR-012)', () => {
     expect(r.confidence).toBe('MEDIUM');
   });
 
+  it('does not penalize an event covered by a single newsroom', () => {
+    const r = computeArticleReliability({ signals, eventSources: 1, sourceScore: null }, config);
+    // only the signals apply (0.8); corroboration is not applicable
+    expect(r.score).toBeCloseTo(0.8, 3);
+    const c = r.factors.find((f) => f.key === 'corroboration');
+    expect(c?.applicable).toBe(false);
+    expect(c?.reason).toBe('SINGLE_SOURCE');
+  });
+
   it('does not score on corroboration alone', () => {
     const r = computeArticleReliability(
       { signals: null, eventSources: 4, sourceScore: null },
