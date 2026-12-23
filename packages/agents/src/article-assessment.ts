@@ -1,7 +1,7 @@
 import { Agent } from '@mastra/core/agent';
 import type { ArticleSignals } from '@ligne-claire/domain';
 import { traceOptions } from './observability.js';
-import { CACHE_PROVIDER_OPTIONS, tierModel } from './model.js';
+import { tierModel, tierProviderOptions } from './model.js';
 import { SIGNALS_GUIDANCE, signalsSchema } from './claim-extraction.js';
 
 /**
@@ -41,7 +41,7 @@ export async function assessArticle(input: ArticleAssessmentInput): Promise<Arti
   const result = await articleAgent.generate(prompt, {
     ...traceOptions('article-assessor'),
     structuredOutput: { schema: signalsSchema },
-    providerOptions: CACHE_PROVIDER_OPTIONS,
+    providerOptions: tierProviderOptions('extract'),
   });
   return result.object ?? null;
 }

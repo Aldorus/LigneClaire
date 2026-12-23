@@ -15,6 +15,8 @@ export interface FeedSeed {
   url: string;
   lang: string;
   category: FeedCategory;
+  /** Cron overriding the category cadence (e.g. staggered Google News queries). */
+  schedule?: string;
 }
 
 export const FEEDS: FeedSeed[] = [
@@ -682,46 +684,55 @@ export const FEEDS: FeedSeed[] = [
   },
   {
     // La Presse / Le Devoir block datacenter IPs (403): Google News query per site/section.
+    // Google News rate-limits datacenter IPs (429): these fluxes run every 2-4 h (the
+    // query already covers the last 24 h) on staggered minutes, never in a burst.
     name: 'La Presse — Actualités',
     url: 'https://news.google.com/rss/search?q=site:lapresse.ca/actualites+when:1d&hl=fr-CA&gl=CA&ceid=CA:fr',
     lang: 'fr',
     category: 'news',
+    schedule: '7 */2 * * *',
   },
   {
     name: 'La Presse — International',
     url: 'https://news.google.com/rss/search?q=site:lapresse.ca/international+when:1d&hl=fr-CA&gl=CA&ceid=CA:fr',
     lang: 'fr',
     category: 'news',
+    schedule: '22 */2 * * *',
   },
   {
     name: 'La Presse — Affaires',
     url: 'https://news.google.com/rss/search?q=site:lapresse.ca/affaires+when:1d&hl=fr-CA&gl=CA&ceid=CA:fr',
     lang: 'fr',
     category: 'business',
+    schedule: '22 1-23/2 * * *',
   },
   {
     name: 'La Presse — Sports',
     url: 'https://news.google.com/rss/search?q=site:lapresse.ca/sports+when:1d&hl=fr-CA&gl=CA&ceid=CA:fr',
     lang: 'fr',
     category: 'sports',
+    schedule: '37 1-23/4 * * *',
   },
   {
     name: 'La Presse — Arts',
     url: 'https://news.google.com/rss/search?q=site:lapresse.ca/arts+when:1d&hl=fr-CA&gl=CA&ceid=CA:fr',
     lang: 'fr',
     category: 'culture',
+    schedule: '52 3-23/4 * * *',
   },
   {
     name: 'Le Devoir — Manchettes',
     url: 'https://news.google.com/rss/search?q=site:ledevoir.com+when:1d&hl=fr-CA&gl=CA&ceid=CA:fr',
     lang: 'fr',
     category: 'news',
+    schedule: '37 */2 * * *',
   },
   {
     name: 'Le Devoir — Politique',
     url: 'https://news.google.com/rss/search?q=site:ledevoir.com/politique+when:1d&hl=fr-CA&gl=CA&ceid=CA:fr',
     lang: 'fr',
     category: 'news',
+    schedule: '52 */2 * * *',
   },
   {
     name: 'Le Journal de Montréal',
@@ -837,6 +848,7 @@ export const FEEDS: FeedSeed[] = [
     url: 'https://news.google.com/rss/search?q=site:nationalpost.com+when:1d&hl=en-CA&gl=CA&ceid=CA:en',
     lang: 'en',
     category: 'news',
+    schedule: '7 1-23/2 * * *',
   },
 ];
 

@@ -2,9 +2,9 @@ import { anthropic } from '@ai-sdk/anthropic';
 
 /**
  * Resolves the LLM model per "tier" of the agents layer, to control cost:
- * extraction/classification tasks (decomposition, matching, places) run on a
- * cheap model (Haiku) by default, synthesis — visible in the product — on a
- * more capable model (Sonnet).
+ * every tier runs on Claude Haiku 5.5 by default (extraction, matching, places and
+ * synthesis are short, well-specified tasks). A tier can be moved to a more capable
+ * model through its env variable if the quality requires it.
  *
  * Per-tier precedence: `LLM_MODEL_<TIER>` > `LLM_MODEL` (global) > tier default.
  */
@@ -17,9 +17,9 @@ const TIER_ENV: Record<ModelTier, string> = {
 };
 
 const TIER_DEFAULT: Record<ModelTier, string> = {
-  extract: 'claude-haiku-4-5-20251001',
-  match: 'claude-haiku-4-5-20251001',
-  synth: 'claude-sonnet-5',
+  extract: 'claude-haiku-5-5',
+  match: 'claude-haiku-5-5',
+  synth: 'claude-haiku-5-5',
 };
 
 /** Model id for a given tier. */
@@ -32,12 +32,37 @@ export function tierModel(tier: ModelTier): ReturnType<typeof anthropic> {
   return anthropic(resolveModelId(tier));
 }
 
+type Effort = 'low' | 'medium' | 'high';
+
+const EFFORTS: readonly Effort[] = ['low', 'medium', 'high'];
+
 /**
- * Provider options enabling Anthropic **prompt caching** (ephemeral cache) on
- * the static prefix — the system instructions, identical from one call to the
- * next, are read from cache (~10% of the price) instead of being billed at full
- * price for every item. Spread into the `generate` options.
+ * Thinking effort (Claude 4.6+/5.x models run adaptive thinking by default, billed as
+ * output tokens). Our tasks are simple extractions: `low` by default, so the model
+ * thinks little or not at all. Override with `LLM_EFFORT`.
  */
-export const CACHE_PROVIDER_OPTIONS = {
-  anthropic: { cacheControl: { type: 'ephemeral' } },
-} as const;
+function resolveEffort(): Effort {
+  const value = process.env.LLM_EFFORT as Effort | undefined;
+  return value && EFFORTS.includes(value) ? value : 'low';
+}
+
+/** Only recent models accept the `effort` parameter (older ones answer 400). */
+function supportsEffort(modelId: string): boolean {
+  return /^claude-(haiku|sonnet|opus|fable|mythos)-(5|4-[6-9])/.test(modelId);
+}
+
+/**
+ * Anthropic provider options for a tier, spread into the `generate` options:
+ * - **prompt caching** (ephemeral) of the static prefix: the system instructions,
+ *   identical from one call to the next, are read from cache instead of being billed
+ *   at full price (only above the model's minimum cacheable length);
+ * - **thinking effort** (see `resolveEffort`), when the model supports it.
+ */
+export function tierProviderOptions(tier: ModelTier) {
+  return {
+    anthropic: {
+      cacheControl: { type: 'ephemeral' as const },
+      ...(supportsEffort(resolveModelId(tier)) ? { effort: resolveEffort() } : {}),
+    },
+  };
+}

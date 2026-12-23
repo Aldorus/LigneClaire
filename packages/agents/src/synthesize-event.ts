@@ -1,7 +1,7 @@
 import { Agent } from '@mastra/core/agent';
 import { z } from 'zod';
 import { traceOptions } from './observability.js';
-import { CACHE_PROVIDER_OPTIONS, tierModel } from './model.js';
+import { tierModel, tierProviderOptions } from './model.js';
 
 /**
  * Event synthesis agent (BR-006). From the coverages of a single event
@@ -47,7 +47,7 @@ export async function synthesizeEvent(coverages: CoverageInput[]): Promise<Event
   const result = await synthAgent.generate(`COVERAGES\n${block}`, {
     ...traceOptions('event-synthesizer'),
     structuredOutput: { schema: outputSchema },
-    providerOptions: CACHE_PROVIDER_OPTIONS,
+    providerOptions: tierProviderOptions('synth'),
   });
   return result.object ?? { title: coverages[0]?.title ?? '', summary: '', keyFacts: [] };
 }

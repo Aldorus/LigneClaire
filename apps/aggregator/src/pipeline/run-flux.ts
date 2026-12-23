@@ -12,10 +12,11 @@ import {
 import type { ArticleSignals, RunTrigger, SourceKind } from '@ligne-claire/domain';
 import { captureError, captureEvent } from '@ligne-claire/telemetry';
 import { getConnector } from '../connectors/index.js';
+import { FeedHttpError } from '../connectors/http.js';
 import { isHttpUrl, type NormalizedEntry } from '../connectors/types.js';
 import { computeDedupKey } from './dedup.js';
 import { findMatchingEvent, isEventMatchingEnabled, MATCH_WINDOW_HOURS } from './matching.js';
-import { computeNextRunAt } from './scheduling.js';
+import { computeNextRunAt, rateLimitedNextRunAt } from './scheduling.js';
 import { recomputeSourceScores } from './reliability.js';
 import { isSynthesisEnabled, synthesizeEventById } from './synthesis.js';
 
@@ -217,6 +218,15 @@ async function ingestEntry(
   flux: Flux,
   entry: NormalizedEntry,
 ): Promise<IngestResult[]> {
+  // Item already ingested (same URL, any flux): skip it BEFORE paying the LLM.
+  // Overlapping fluxes (e.g. "Le Devoir — Manchettes" ⊃ "Le Devoir — Politique")
+  // and watermark replays would otherwise re-extract the same item.
+  const known = await prisma.eventSource.findFirst({
+    where: { url: entry.url },
+    select: { id: true },
+  });
+  if (known) return [];
+
   const source = await resolveSource(prisma, flux, entry);
 
   let claims: ExtractedClaim[];
@@ -274,6 +284,7 @@ async function runFluxTraced(fluxId: string, trigger: RunTrigger): Promise<FluxR
   let updated = 0;
   let skipped = 0;
   let fatalError: string | null = null;
+  let rateLimit: FeedHttpError | null = null;
   const itemErrors: string[] = [];
   const touched = new Set<string>();
 
@@ -289,11 +300,12 @@ async function runFluxTraced(fluxId: string, trigger: RunTrigger): Promise<FluxR
         if (!normalized || !isHttpUrl(normalized.url)) continue;
         const results = await ingestEntry(prisma, flux, normalized);
         if (results.length === 0) {
-          skipped += 1; // item without a reported event
+          skipped += 1; // item already ingested, or without a reported event
           continue;
         }
         for (const { outcome, event } of results) {
-          touched.add(event.id);
+          // Only events that actually gained a coverage need a new synthesis.
+          if (outcome !== 'noop') touched.add(event.id);
           if (outcome === 'created') created += 1;
           else if (outcome === 'updated') updated += 1;
           else skipped += 1;
@@ -304,6 +316,7 @@ async function runFluxTraced(fluxId: string, trigger: RunTrigger): Promise<FluxR
       }
     }
   } catch (err) {
+    if (err instanceof FeedHttpError && err.isRateLimited) rateLimit = err;
     captureError(err, { step: 'flux_run', fluxId, fluxKind: flux.kind });
     fatalError = err instanceof Error ? err.message : String(err);
   }
@@ -335,7 +348,10 @@ async function runFluxTraced(fluxId: string, trigger: RunTrigger): Promise<FluxR
 
   const finishedAt = new Date();
   const status = fatalError ? 'ERROR' : itemErrors.length > 0 ? 'PARTIAL' : 'SUCCESS';
-  const nextRunAt = computeNextRunAt(flux.schedule, finishedAt);
+  const cronNext = computeNextRunAt(flux.schedule, finishedAt);
+  const nextRunAt = rateLimit
+    ? rateLimitedNextRunAt(cronNext, rateLimit, flux.lastError, finishedAt)
+    : cronNext;
 
   const run = await prisma.fluxRun.create({
     data: {

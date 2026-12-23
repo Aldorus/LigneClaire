@@ -2,7 +2,7 @@ import { Agent } from '@mastra/core/agent';
 import { z } from 'zod';
 import { articleSignalsSchema, EVENT_CATEGORIES, type ArticleSignals } from '@ligne-claire/domain';
 import { traceOptions } from './observability.js';
-import { CACHE_PROVIDER_OPTIONS, tierModel } from './model.js';
+import { tierModel, tierProviderOptions } from './model.js';
 
 /**
  * Agent that splits an item into "claims" (BR-005).
@@ -120,7 +120,7 @@ export async function extractClaims(input: ClaimExtractionInput): Promise<ClaimE
   const result = await claimAgent.generate(prompt, {
     ...traceOptions('claim-extractor'),
     structuredOutput: { schema: outputSchema },
-    providerOptions: CACHE_PROVIDER_OPTIONS,
+    providerOptions: tierProviderOptions('extract'),
   });
   return { claims: result.object?.claims ?? [], signals: result.object?.signals ?? null };
 }

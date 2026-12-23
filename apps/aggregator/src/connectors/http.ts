@@ -22,6 +22,60 @@ export interface FetchFeedOptions {
   headers?: Record<string, string>;
 }
 
+/** Non-2xx response of a feed, with the server's `Retry-After` hint when present. */
+export class FeedHttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly retryAfterMs: number | null,
+  ) {
+    super(message);
+    this.name = 'FeedHttpError';
+  }
+
+  /** The server asks us to slow down (rate limit / temporary overload). */
+  get isRateLimited(): boolean {
+    return this.status === 429 || this.status === 503;
+  }
+}
+
+/** `Retry-After` header (delta-seconds or HTTP date) → milliseconds, or null. */
+export function parseRetryAfter(value: string | null, now: number = Date.now()): number | null {
+  if (!value) return null;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, seconds * 1000);
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? null : Math.max(0, date - now);
+}
+
+/**
+ * Minimum spacing between two requests to the same host. Google News rate-limits
+ * datacenter IPs aggressively: the Google News fluxes (La Presse, Le Devoir,
+ * National Post) must never hit it in a burst.
+ */
+const HOST_MIN_INTERVAL_MS: Record<string, number> = {
+  'news.google.com': 10_000,
+};
+
+// Next free request slot per throttled host (in-process).
+const nextSlotByHost = new Map<string, number>();
+
+/** Waits for the host's next request slot (reserved synchronously: safe under concurrency). */
+async function waitForHostSlot(url: string): Promise<void> {
+  let host: string;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return;
+  }
+  const interval = HOST_MIN_INTERVAL_MS[host];
+  if (!interval) return;
+  const now = Date.now();
+  const slot = Math.max(now, nextSlotByHost.get(host) ?? 0);
+  nextSlotByHost.set(host, slot + interval);
+  if (slot > now) await new Promise((resolve) => setTimeout(resolve, slot - now));
+}
+
 /** Charset from the Content-Type, otherwise the XML declaration, otherwise UTF-8. */
 function detectCharset(contentType: string | null, head: string): string {
   const fromHeader = contentType?.match(/charset=["']?([\w.:-]+)/i)?.[1];
@@ -44,6 +98,7 @@ function decode(bytes: Uint8Array, charset: string): string {
  */
 export async function fetchFeedText(url: string, options: FetchFeedOptions = {}): Promise<string> {
   const timeoutMs = options.timeoutMs ?? FEED_FETCH_TIMEOUT_MS;
+  await waitForHostSlot(url);
   const signal = AbortSignal.timeout(timeoutMs);
   try {
     const res = await fetch(url, {
@@ -54,8 +109,10 @@ export async function fetchFeedText(url: string, options: FetchFeedOptions = {})
     if (!res.ok) {
       // Release the connection without reading the body.
       await res.body?.cancel().catch(() => undefined);
-      throw new Error(
+      throw new FeedHttpError(
         `Feed ${url}: HTTP ${res.status}${res.statusText ? ` ${res.statusText}` : ''}`,
+        res.status,
+        parseRetryAfter(res.headers.get('retry-after')),
       );
     }
     // The signal also covers reading the body: a server that stalls

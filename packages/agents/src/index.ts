@@ -25,7 +25,7 @@ export { assessArticle } from './article-assessment.js';
 export type { ArticleAssessmentInput } from './article-assessment.js';
 export { classifyCategory } from './category-classification.js';
 export type { CategoryInput } from './category-classification.js';
-export { resolveModelId, tierModel, CACHE_PROVIDER_OPTIONS } from './model.js';
+export { resolveModelId, tierModel, tierProviderOptions } from './model.js';
 export type { ModelTier } from './model.js';
 
 // LLM traces (Langfuse): registers the agents in an observed Mastra instance.

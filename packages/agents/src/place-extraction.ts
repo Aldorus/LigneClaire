@@ -1,7 +1,7 @@
 import { Agent } from '@mastra/core/agent';
 import { z } from 'zod';
 import { traceOptions } from './observability.js';
-import { CACHE_PROVIDER_OPTIONS, tierModel } from './model.js';
+import { tierModel, tierProviderOptions } from './model.js';
 
 /**
  * Place extraction agent (Mastra + Claude).
@@ -106,7 +106,7 @@ export async function extractPlaces(input: PlaceExtractionInput): Promise<Extrac
   const result = await placeAgent.generate(prompt, {
     ...traceOptions('place-extractor'),
     structuredOutput: { schema: outputSchema },
-    providerOptions: CACHE_PROVIDER_OPTIONS,
+    providerOptions: tierProviderOptions('extract'),
   });
   return dedupePlaces(result.object?.places ?? []);
 }

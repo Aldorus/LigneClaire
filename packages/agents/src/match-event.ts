@@ -1,7 +1,7 @@
 import { Agent } from '@mastra/core/agent';
 import { z } from 'zod';
 import { traceOptions } from './observability.js';
-import { CACHE_PROVIDER_OPTIONS, tierModel } from './model.js';
+import { tierModel, tierProviderOptions } from './model.js';
 
 /**
  * "Same event" matching judge agent (BR-002).
@@ -77,7 +77,7 @@ export async function matchEvent(input: MatchEventInput): Promise<{ matchId: str
   const result = await matchAgent.generate(prompt, {
     ...traceOptions('event-matcher'),
     structuredOutput: { schema: outputSchema },
-    providerOptions: CACHE_PROVIDER_OPTIONS,
+    providerOptions: tierProviderOptions('match'),
   });
 
   const matchId = result.object?.matchId ?? null;

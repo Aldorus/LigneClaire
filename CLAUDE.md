@@ -99,7 +99,7 @@ Built in increments (validated one by one):
   _Deferred: **comparator** (narratives), **topic following**, **Google OIDC auth**._
 - [~] **Step 6 — Agents (Mastra)** (first agent): `packages/agents` — TypeScript AI
   layer, **Anthropic Claude** via `@ai-sdk/anthropic` (model `LLM_MODEL`,
-  default `claude-sonnet-5`). First agent: **place extraction** (Zod structured
+  default `claude-haiku-5-5` on every tier, thinking effort `LLM_EFFORT` default `low`). First agent: **place extraction** (Zod structured
   output) → fills `event.places` → **the map lights up**. Requires `ANTHROPIC_API_KEY`.
   **Wired into the pipeline**: `runFlux` enriches the created events (minimal BR-003
   step, best-effort, gated by `ENRICH_ON_INGEST`/presence of a key); backfill still

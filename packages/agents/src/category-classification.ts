@@ -2,7 +2,7 @@ import { Agent } from '@mastra/core/agent';
 import { z } from 'zod';
 import { EVENT_CATEGORIES, type EventCategory } from '@ligne-claire/domain';
 import { traceOptions } from './observability.js';
-import { CACHE_PROVIDER_OPTIONS, tierModel } from './model.js';
+import { tierModel, tierProviderOptions } from './model.js';
 
 /**
  * Classifies an event into ONE editorial section (`EventCategory`).
@@ -47,7 +47,7 @@ export async function classifyCategory(input: CategoryInput): Promise<EventCateg
   const result = await categoryAgent.generate(prompt, {
     ...traceOptions('category-classifier'),
     structuredOutput: { schema: outputSchema },
-    providerOptions: CACHE_PROVIDER_OPTIONS,
+    providerOptions: tierProviderOptions('extract'),
   });
   return (result.object?.category as EventCategory | undefined) ?? null;
 }

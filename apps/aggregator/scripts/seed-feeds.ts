@@ -33,7 +33,7 @@ async function main() {
       lang: feed.lang,
       ...(since ? { since } : {}),
     } as Prisma.InputJsonObject;
-    const schedule = SCHEDULE_BY_CATEGORY[feed.category];
+    const schedule = feed.schedule ?? SCHEDULE_BY_CATEGORY[feed.category];
 
     const existing = await prisma.flux.findFirst({ where: { name: feed.name } });
     let fluxId: string;

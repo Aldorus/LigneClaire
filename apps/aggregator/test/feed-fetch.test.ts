@@ -1,7 +1,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { fetchFeedText } from '../src/connectors/http.js';
+import { FeedHttpError, fetchFeedText, parseRetryAfter } from '../src/connectors/http.js';
 
 const RSS = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel><title>Test</title>
@@ -32,7 +32,7 @@ const server = http.createServer((req, res) => {
       res.end();
       return;
     case '/429':
-      res.writeHead(429, { 'content-type': 'text/plain' });
+      res.writeHead(429, { 'content-type': 'text/plain', 'retry-after': '120' });
       res.end('Too Many Requests');
       return;
     case '/stall-body':
@@ -70,6 +70,13 @@ describe('fetchFeedText', () => {
     await expect(fetchFeedText(`${base}/429`)).rejects.toThrow(/HTTP 429/);
   });
 
+  it('exposes the status and Retry-After of a rate-limited response', async () => {
+    const err = await fetchFeedText(`${base}/429`).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(FeedHttpError);
+    expect((err as FeedHttpError).isRateLimited).toBe(true);
+    expect((err as FeedHttpError).retryAfterMs).toBe(120_000);
+  });
+
   it.each(['/stall-headers', '/stall-body'])(
     'fails with the overall timeout when the server stalls (%s)',
     async (path) => {
@@ -90,5 +97,15 @@ describe('fetchFeedText', () => {
       new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1_000)),
     ]);
     expect(closed).toBe(true);
+  });
+});
+
+describe('parseRetryAfter', () => {
+  it('parses delta-seconds and HTTP dates', () => {
+    const now = Date.parse('2026-12-23T10:00:00Z');
+    expect(parseRetryAfter('30', now)).toBe(30_000);
+    expect(parseRetryAfter('Wed, 23 Dec 2026 10:05:00 GMT', now)).toBe(300_000);
+    expect(parseRetryAfter(null, now)).toBeNull();
+    expect(parseRetryAfter('soon', now)).toBeNull();
   });
 });

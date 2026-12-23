@@ -203,6 +203,8 @@ model EventSource {
   // Coverage uniqueness: a source covers an event only once per URL.
   @@unique([eventId, sourceId, url])
   @@index([sourceId])
+  // "Already ingested?" lookup by URL, done before any LLM call.
+  @@index([url])
   @@map("event_source")
 }
 
